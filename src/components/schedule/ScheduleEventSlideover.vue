@@ -20,6 +20,7 @@ import {
   formatScheduleRowTime,
   type SchedulePlaceQuickOption,
 } from '../../utils/schedule'
+import { printScheduleEvent } from '../../utils/schedule-print'
 import type {
   ScheduleAttachmentFile,
   ScheduleDateBlock,
@@ -302,6 +303,29 @@ function onFormSubmit(_event: FormSubmitEvent<typeof draft>) {
 function onCancelEdit() {
   syncDraftFromSelection()
   open.value = false
+}
+
+function onPrint() {
+  const s = props.selection
+  if (!s)
+    return
+  const date = draft.date
+    || s.row.detail?.date
+    || parseDateFromScheduleBlockTitle(s.block.title)
+    || ''
+  const ok = printScheduleEvent({
+    row: s.row,
+    substituteSlug: s.group.substituteKey,
+    groupName: s.group.name,
+    date,
+  })
+  if (!ok) {
+    toast.add({
+      title: 'Не удалось открыть печать',
+      description: 'Разрешите всплывающие окна для этого сайта и попробуйте снова.',
+      color: 'error',
+    })
+  }
 }
 </script>
 
@@ -664,26 +688,37 @@ function onCancelEdit() {
       </div>
     </template>
 
-    <template v-if="selection && isReadOnly && canEdit" #footer>
+    <template v-if="selection && isReadOnly" #footer>
       <div class="flex w-full gap-2">
         <UButton
-          label="Копировать"
-          icon="i-lucide-copy"
+          label="Печатать"
+          icon="i-lucide-printer"
           color="neutral"
           variant="outline"
           size="lg"
           class="shrink-0"
-          @click="emit('copy')"
+          @click="onPrint"
         />
-        <UButton
-          label="Редактировать"
-          icon="i-lucide-pencil"
-          color="primary"
-          size="lg"
-          block
-          class="min-w-0 flex-1"
-          @click="emit('edit')"
-        />
+        <template v-if="canEdit">
+          <UButton
+            label="Копировать"
+            icon="i-lucide-copy"
+            color="neutral"
+            variant="outline"
+            size="lg"
+            class="shrink-0"
+            @click="emit('copy')"
+          />
+          <UButton
+            label="Редактировать"
+            icon="i-lucide-pencil"
+            color="primary"
+            size="lg"
+            block
+            class="min-w-0 flex-1"
+            @click="emit('edit')"
+          />
+        </template>
       </div>
     </template>
 

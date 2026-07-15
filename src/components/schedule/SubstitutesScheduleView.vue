@@ -51,6 +51,7 @@ import {
   scheduleParticipantKey,
   schedulePathForSlug,
 } from '../../utils/schedule'
+import { printScheduleDay, printScheduleEvent } from '../../utils/schedule-print'
 import ScheduleArchivePopover from './ScheduleArchivePopover.vue'
 import ScheduleAttachmentsPopover from './ScheduleAttachmentsPopover.vue'
 import ScheduleEventSlideover from './ScheduleEventSlideover.vue'
@@ -584,6 +585,40 @@ const deleteModalDescription = computed(() => {
   return `Событие «${short}» будет удалено без возможности восстановления.`
 })
 
+function onPrintEvent(block: ScheduleDateBlock, group: ScheduleUserGroup, row: ScheduleRow) {
+  const date = row.detail?.date
+    || parseDateFromScheduleBlockTitle(block.title)
+    || ''
+  const ok = printScheduleEvent({
+    row,
+    substituteSlug: group.substituteKey,
+    groupName: group.name,
+    date,
+  })
+  if (!ok) {
+    toast.add({
+      title: 'Не удалось открыть печать',
+      description: 'Разрешите всплывающие окна для этого сайта и попробуйте снова.',
+      color: 'error',
+    })
+  }
+}
+
+function onPrintDay(block: ScheduleDateBlock) {
+  const ok = printScheduleDay({
+    block,
+    entries: dayEntries(block),
+    scope: scope.value,
+  })
+  if (!ok) {
+    toast.add({
+      title: 'Не удалось открыть печать',
+      description: 'Разрешите всплывающие окна для этого сайта и попробуйте снова.',
+      color: 'error',
+    })
+  }
+}
+
 function rowContextMenuItems(
   block: ScheduleDateBlock,
   group: ScheduleUserGroup,
@@ -605,6 +640,13 @@ function rowContextMenuItems(
       icon: 'i-lucide-copy',
       onSelect() {
         onCopyEvent(block, group, row)
+      }
+    },
+    {
+      label: 'Печатать',
+      icon: 'i-lucide-printer',
+      onSelect() {
+        onPrintEvent(block, group, row)
       }
     },
   ]
@@ -892,6 +934,16 @@ function cancelDeleteEvent() {
                   class="shrink-0 tabular-nums"
                   :label="String(col.cards.length)"
                 />
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  square
+                  size="xs"
+                  icon="i-lucide-printer"
+                  class="shrink-0"
+                  aria-label="Печатать день"
+                  @click.stop="onPrintDay(col.block)"
+                />
               </div>
 
               <div v-if="canCreateEvents" class="shrink-0 px-3 pt-3 mb-3 sm:px-3.5">
@@ -1125,24 +1177,43 @@ function cancelDeleteEvent() {
                 :default-open="block.defaultOpen"
               >
               <template #default="{ open }">
-                <UButton color="neutral" variant="ghost"
-                  class="sticky top-12 z-10 flex w-full items-center justify-start gap-3 rounded-none border-b border-accented bg-default px-4 py-4 text-highlighted hover:bg-elevated">
-                  <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-6 text-dimmed" />
-                  <span v-if="dayBlockHeadings.has(block.id)"
-                    class="inline-flex flex-wrap items-baseline gap-x-1.5 text-base font-semibold text-highlighted">
-                    <span class="tabular-nums">{{ dayBlockHeadings.get(block.id)!.dayAndDate }}</span>
-                    <span>{{ dayBlockHeadings.get(block.id)!.weekday }}</span>
-                  </span>
-                  <span v-else class="text-base font-semibold text-highlighted">{{ block.title }}</span>
-                  <UBadge
-                    v-if="dayEventCount(block)"
+                <div
+                  class="sticky top-12 z-10 flex w-full items-center gap-2 border-b border-accented bg-default px-2 sm:px-3"
+                >
+                  <UButton
                     color="neutral"
-                    variant="subtle"
-                    size="md"
-                    :label="String(dayEventCount(block))"
-                    class="ms-auto justify-center font-semibold tabular-nums"
+                    variant="ghost"
+                    class="min-w-0 flex-1 justify-start gap-3 rounded-none px-2 py-4 text-highlighted hover:bg-elevated sm:px-3"
+                  >
+                    <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-6 shrink-0 text-dimmed" />
+                    <span
+                      v-if="dayBlockHeadings.has(block.id)"
+                      class="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-base font-semibold text-highlighted"
+                    >
+                      <span class="tabular-nums">{{ dayBlockHeadings.get(block.id)!.dayAndDate }}</span>
+                      <span>{{ dayBlockHeadings.get(block.id)!.weekday }}</span>
+                    </span>
+                    <span v-else class="truncate text-base font-semibold text-highlighted">{{ block.title }}</span>
+                    <UBadge
+                      v-if="dayEventCount(block)"
+                      color="neutral"
+                      variant="subtle"
+                      size="md"
+                      :label="String(dayEventCount(block))"
+                      class="ms-auto justify-center font-semibold tabular-nums"
+                    />
+                  </UButton>
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    square
+                    size="sm"
+                    icon="i-lucide-printer"
+                    class="shrink-0"
+                    aria-label="Печатать день"
+                    @click.stop="onPrintDay(block)"
                   />
-                </UButton>
+                </div>
               </template>
 
               <template #content>
