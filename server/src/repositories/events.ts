@@ -73,6 +73,7 @@ function mapEvent(row: EventRow): EventRecord {
       sizeLabel: a.sizeLabel,
       mimeType: a.mimeType,
       hasFile: Boolean(a.storageKey),
+      hidden: a.hidden,
     })),
   }
 }

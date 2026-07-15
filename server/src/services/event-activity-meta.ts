@@ -25,7 +25,7 @@ const FIELD_LABELS: Record<string, string> = {
   placeAddress: 'Адрес',
   topic: 'Тема',
   hidden: 'Скрыто',
-  attachmentsHidden: 'Скрыть файлы',
+  attachmentsHidden: 'Скрытые файлы',
   cancelled: 'Отменено',
   participants: 'Участники',
   attachments: 'Файлы',

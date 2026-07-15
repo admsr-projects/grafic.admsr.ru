@@ -6,6 +6,8 @@ export interface ScheduleAttachmentFile {
   size: string
   /** Локальный файл до загрузки на сервер. */
   pendingFile?: File
+  /** Файл скрыт: без доступа видно только «Файл скрыт». */
+  hidden?: boolean
   /** Содержимое скрыто для текущего пользователя. */
   redacted?: boolean
 }

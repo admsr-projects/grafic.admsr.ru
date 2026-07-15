@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import {
   deleteEventAttachment,
+  updateEventAttachment,
   uploadEventAttachment,
 } from '../api/attachments'
 import { apiFetch } from '../api/client'
@@ -41,9 +42,10 @@ export async function syncEventAttachments(
   current: ScheduleAttachmentFile[],
   previous: ScheduleAttachmentFile[],
 ): Promise<void> {
-  const previousIds = new Set(
-    previous.filter(f => f.id != null).map(f => f.id!),
+  const previousById = new Map(
+    previous.filter(f => f.id != null).map(f => [f.id!, f]),
   )
+  const previousIds = new Set(previousById.keys())
   const currentIds = new Set(
     current.filter(f => f.id != null).map(f => f.id!),
   )
@@ -51,6 +53,16 @@ export async function syncEventAttachments(
   for (const id of previousIds) {
     if (!currentIds.has(id))
       await deleteEventAttachment(id)
+  }
+
+  for (const file of current) {
+    if (file.id == null || file.pendingFile)
+      continue
+    const prev = previousById.get(file.id)
+    if (!prev)
+      continue
+    if (Boolean(prev.hidden) !== Boolean(file.hidden))
+      await updateEventAttachment(file.id, { hidden: Boolean(file.hidden) })
   }
 
   const existingKeys = new Set(
@@ -62,7 +74,9 @@ export async function syncEventAttachments(
       continue
     if (existingKeys.has(attachmentKey(file)))
       continue
-    await uploadEventAttachment(eventId, file.pendingFile)
+    await uploadEventAttachment(eventId, file.pendingFile, {
+      hidden: Boolean(file.hidden),
+    })
   }
 }
 

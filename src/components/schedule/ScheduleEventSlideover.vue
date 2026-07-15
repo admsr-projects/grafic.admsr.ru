@@ -15,6 +15,7 @@ import {
   scheduleParticipantKey,
   isScheduleRowViewRestricted,
   isScheduleRowAttachmentsHiddenForOthers,
+  isScheduleRowAttachmentsFullyRestricted,
   isScheduleRowCancelled,
   formatScheduleRowTime,
   type SchedulePlaceQuickOption,
@@ -42,7 +43,6 @@ import ScheduleCancelledBadge from './ScheduleCancelledBadge.vue'
 import ScheduleHiddenBadge from './ScheduleHiddenBadge.vue'
 import ScheduleHiddenEventLabel from './ScheduleHiddenEventLabel.vue'
 import ScheduleHiddenAttachmentsBadge from './ScheduleHiddenAttachmentsBadge.vue'
-import ScheduleHiddenAttachmentsNotice from './ScheduleHiddenAttachmentsNotice.vue'
 import ScheduleHiddenAttachmentsLabel from './ScheduleHiddenAttachmentsLabel.vue'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -89,6 +89,9 @@ const viewRestricted = computed(() =>
 const attachmentsHiddenForOthers = computed(() =>
   props.selection ? isScheduleRowAttachmentsHiddenForOthers(props.selection.row) : false,
 )
+const attachmentsFullyRestricted = computed(() =>
+  props.selection ? isScheduleRowAttachmentsFullyRestricted(props.selection.row) : false,
+)
 
 const d = computed(() => props.selection?.row.detail)
 
@@ -97,7 +100,6 @@ const draft = reactive({
   time: '',
   allDay: false,
   hidden: false,
-  attachmentsHidden: false,
   address: '',
   topic: '',
 })
@@ -129,6 +131,7 @@ function addPendingFiles(files: File[] | null | undefined) {
       name: file.name,
       size: scheduleFileDisplaySize(file),
       pendingFile: file,
+      hidden: false,
     })
   }
 }
@@ -182,9 +185,11 @@ function syncDraftFromSelection() {
   draft.date = r.detail?.date ?? bd ?? ''
   draft.allDay = r.detail?.allDay ?? false
   draft.hidden = r.hidden ?? false
-  draft.attachmentsHidden = r.attachmentsHidden ?? false
   selectedParticipantKeys.value = r.participants.map(scheduleParticipantKey)
-  attachmentItems.value = r.attachmentFiles.map(f => ({ ...f }))
+  attachmentItems.value = r.attachmentFiles.map(f => ({
+    ...f,
+    hidden: Boolean(f.hidden),
+  }))
 }
 
 watch(
@@ -283,8 +288,8 @@ function applyDraftToRow() {
     ensureScheduleRowDetailMeta(r, eventDate)
   }
   r.hidden = draft.hidden
-  r.attachmentsHidden = draft.attachmentsHidden
   r.attachmentFiles = attachmentItems.value.map(item => ({ ...item }))
+  r.attachmentsHidden = r.attachmentFiles.some(f => Boolean(f.hidden))
   r.attachmentsLabel = formatAttachmentsLabel(r.attachmentFiles.length)
 }
 
@@ -451,12 +456,7 @@ function onCancelEdit() {
               Приложения
             </p>
             <ScheduleHiddenAttachmentsLabel
-              v-if="selection.row.attachmentsRestricted"
-              size="sm"
-              class="mb-3"
-            />
-            <ScheduleHiddenAttachmentsNotice
-              v-else-if="attachmentsHiddenForOthers"
+              v-if="attachmentsFullyRestricted"
               size="sm"
               class="mb-3"
             />
@@ -498,20 +498,6 @@ function onCancelEdit() {
               icon="i-lucide-info"
               title="Мероприятие будет скрыто"
               description="В общем графике другие пользователи увидят только дату и время, если у них нет доступа."
-            />
-            <USwitch
-              v-model="draft.attachmentsHidden"
-              :disabled="!editable"
-              label="Скрыть файлы"
-              description="Количество файлов останется в графике, но скачать их смогут только участники и редакторы"
-            />
-            <UAlert
-              v-if="draft.attachmentsHidden"
-              color="primary"
-              variant="subtle"
-              icon="i-lucide-lock"
-              title="Файлы будут скрыты"
-              description="Пользователи без доступа увидят количество вложений, но не смогут открыть или скачать файлы."
             />
           </UCard>
 
@@ -590,48 +576,63 @@ function onCancelEdit() {
               <li
                 v-for="(item, index) in attachmentItems"
                 :key="item.id ?? `pending-${item.name}-${index}`"
-                class="flex items-center gap-2 rounded-md border border-default px-2.5 py-2"
+                class="flex flex-col gap-2 rounded-md border border-default px-2.5 py-2"
+                :class="item.hidden ? 'border-primary/30 bg-primary/5' : undefined"
               >
-                <div class="flex shrink-0 items-center rounded-full bg-elevated p-2">
-                  <UIcon name="i-lucide-file" class="size-4 text-muted" />
+                <div class="flex items-center gap-2">
+                  <div class="flex shrink-0 items-center rounded-full bg-elevated p-2">
+                    <UIcon
+                      :name="item.hidden ? 'i-lucide-lock' : 'i-lucide-file'"
+                      class="size-4"
+                      :class="item.hidden ? 'text-primary' : 'text-muted'"
+                    />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-default">
+                      {{ item.name }}
+                    </p>
+                    <p class="text-xs text-muted">
+                      {{ item.size }}{{ item.pendingFile ? ' · будет загружен' : '' }}
+                      <span v-if="item.hidden"> · скрыт</span>
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      square
+                      size="sm"
+                      icon="i-lucide-eye"
+                      aria-label="Просмотреть"
+                      @click="previewAttachment(item)"
+                    />
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      square
+                      size="sm"
+                      icon="i-lucide-download"
+                      aria-label="Скачать"
+                      @click="downloadAttachment(item)"
+                    />
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      square
+                      size="sm"
+                      icon="i-lucide-x"
+                      aria-label="Удалить"
+                      @click="removeAttachmentAt(index)"
+                    />
+                  </div>
                 </div>
-                <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-medium text-default">
-                    {{ item.name }}
-                  </p>
-                  <p class="text-xs text-muted">
-                    {{ item.size }}{{ item.pendingFile ? ' · будет загружен' : '' }}
-                  </p>
-                </div>
-                <div class="flex shrink-0 items-center gap-1">
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    size="sm"
-                    icon="i-lucide-eye"
-                    aria-label="Просмотреть"
-                    @click="previewAttachment(item)"
-                  />
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    size="sm"
-                    icon="i-lucide-download"
-                    aria-label="Скачать"
-                    @click="downloadAttachment(item)"
-                  />
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    square
-                    size="sm"
-                    icon="i-lucide-x"
-                    aria-label="Удалить"
-                    @click="removeAttachmentAt(index)"
-                  />
-                </div>
+                <USwitch
+                  :model-value="Boolean(item.hidden)"
+                  size="sm"
+                  label="Скрыть файл"
+                  description="Без доступа увидят только «Файл скрыт»"
+                  @update:model-value="item.hidden = $event"
+                />
               </li>
             </ul>
             <UFileUpload

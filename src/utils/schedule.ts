@@ -303,7 +303,7 @@ export function cloneScheduleRowForCopy(
     attachmentsLabel: '',
     attachmentFiles: [],
     hidden: Boolean(source.hidden),
-    attachmentsHidden: Boolean(source.attachmentsHidden),
+    attachmentsHidden: false,
     cancelled: false,
     detail: {
       date: targetDate ?? '',
@@ -325,20 +325,33 @@ export function isScheduleRowViewRestricted(row: ScheduleRow): boolean {
   return Boolean(row.hidden && row.viewRestricted)
 }
 
-/** Скрытые файлы без доступа: в графике видно количество, содержимое недоступно. */
+/** Есть скрытые файлы, к содержимому которых нет доступа. */
 export function isScheduleRowAttachmentsRestricted(row: ScheduleRow): boolean {
+  if (row.attachmentFiles.some(f => f.redacted))
+    return true
   return Boolean(row.attachmentsHidden && row.attachmentsRestricted)
 }
 
-/** Скрытые файлы с доступом: содержимое видно, но отмечено как скрытое для остальных. */
+/** Все вложения скрыты и недоступны текущему пользователю. */
+export function isScheduleRowAttachmentsFullyRestricted(row: ScheduleRow): boolean {
+  const files = row.attachmentFiles
+  return files.length > 0 && files.every(f => Boolean(f.redacted))
+}
+
+/** Есть скрытые файлы, которые текущий пользователь видит (отмечены как скрытые для остальных). */
 export function isScheduleRowAttachmentsHiddenForOthers(row: ScheduleRow): boolean {
+  if (row.attachmentFiles.some(f => f.hidden && !f.redacted))
+    return true
   return Boolean(row.attachmentsHidden && !row.attachmentsRestricted)
 }
 
-export function isScheduleAttachmentRedacted(file: ScheduleAttachmentFile, row?: ScheduleRow): boolean {
-  if (file.redacted)
-    return true
-  return row ? isScheduleRowAttachmentsRestricted(row) : false
+export function isScheduleAttachmentRedacted(file: ScheduleAttachmentFile, _row?: ScheduleRow): boolean {
+  return Boolean(file.redacted)
+}
+
+/** Файл скрыт, но доступен текущему пользователю. */
+export function isScheduleAttachmentHiddenForOthers(file: ScheduleAttachmentFile): boolean {
+  return Boolean(file.hidden && !file.redacted)
 }
 
 /** Сокращённое ФИО для таблицы: «Иванов И.И.» (фамилия + инициалы). */

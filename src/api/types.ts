@@ -31,6 +31,8 @@ export interface ApiEventAttachment {
   sizeLabel: string
   mimeType?: string
   hasFile?: boolean
+  /** Файл скрыт от пользователей без доступа. */
+  hidden?: boolean
   redacted?: boolean
 }
 

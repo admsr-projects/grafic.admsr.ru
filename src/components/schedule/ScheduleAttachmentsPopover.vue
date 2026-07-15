@@ -2,12 +2,12 @@
 import { computed } from 'vue'
 import type { ScheduleAttachmentFile, ScheduleRow } from '../../types/schedule'
 import {
+  isScheduleRowAttachmentsFullyRestricted,
   isScheduleRowAttachmentsHiddenForOthers,
   isScheduleRowAttachmentsRestricted,
 } from '../../utils/schedule'
 import ScheduleAttachmentList from './ScheduleAttachmentList.vue'
 import ScheduleHiddenAttachmentsLabel from './ScheduleHiddenAttachmentsLabel.vue'
-import ScheduleHiddenAttachmentsNotice from './ScheduleHiddenAttachmentsNotice.vue'
 
 const props = withDefaults(defineProps<{
   files: ScheduleAttachmentFile[]
@@ -22,6 +22,9 @@ const props = withDefaults(defineProps<{
 const count = computed(() => props.files.length)
 const attachmentsRestricted = computed(() =>
   props.row ? isScheduleRowAttachmentsRestricted(props.row) : false,
+)
+const attachmentsFullyRestricted = computed(() =>
+  props.row ? isScheduleRowAttachmentsFullyRestricted(props.row) : false,
 )
 const attachmentsHiddenForOthers = computed(() =>
   props.row ? isScheduleRowAttachmentsHiddenForOthers(props.row) : false,
@@ -106,11 +109,7 @@ const triggerIcon = computed(() => {
         <div class="max-h-[min(16rem,50vh)] overflow-y-auto p-1">
           <div class="flex flex-col gap-1 p-1">
             <ScheduleHiddenAttachmentsLabel
-              v-if="attachmentsRestricted"
-              size="sm"
-            />
-            <ScheduleHiddenAttachmentsNotice
-              v-else-if="attachmentsHiddenForOthers"
+              v-if="attachmentsFullyRestricted"
               size="sm"
             />
             <ScheduleAttachmentList

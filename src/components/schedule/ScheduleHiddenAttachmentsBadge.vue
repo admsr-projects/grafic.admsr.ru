@@ -14,7 +14,7 @@ withDefaults(defineProps<{
 <template>
   <UTooltip
     v-if="variant === 'icon'"
-    text="Скрытые файлы — содержимое недоступно пользователям без доступа"
+    text="Есть скрытые файлы — содержимое отдельных вложений недоступно пользователям без доступа"
   >
     <span
       class="inline-flex shrink-0 items-center justify-center rounded-md bg-primary/10 p-0.5 text-primary ring ring-inset ring-primary/20 transition-colors hover:bg-primary/15"

@@ -3,6 +3,8 @@ import { describe, it } from 'node:test'
 import type { UserAccessProfile } from '../types/auth.js'
 import {
   canViewEvent,
+  canViewHiddenAttachments,
+  shouldRedactAttachment,
   shouldRedactHiddenAttachments,
   shouldRedactHiddenEvent,
 } from './event-permissions.js'
@@ -80,6 +82,18 @@ describe('hidden attachments permissions', () => {
     const viewer = profile()
     assert.equal(shouldRedactHiddenEvent(viewer, hiddenAttachmentsEvent), false)
     assert.equal(shouldRedactHiddenAttachments(viewer, hiddenAttachmentsEvent), true)
+  })
+
+  it('redacts only the hidden attachment for unrelated user', () => {
+    const viewer = profile()
+    assert.equal(shouldRedactAttachment(viewer, hiddenAttachmentsEvent, { hidden: true }), true)
+    assert.equal(shouldRedactAttachment(viewer, hiddenAttachmentsEvent, { hidden: false }), false)
+  })
+
+  it('participant can view a hidden attachment', () => {
+    const participant = profile({ externalUserId: 200 })
+    assert.equal(canViewHiddenAttachments(participant, hiddenAttachmentsEvent), true)
+    assert.equal(shouldRedactAttachment(participant, hiddenAttachmentsEvent, { hidden: true }), false)
   })
 })
 

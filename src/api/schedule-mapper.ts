@@ -80,6 +80,7 @@ export function apiEventToScheduleRow(event: ApiEvent): ScheduleRow {
       id: a.id,
       name: a.name,
       size: a.sizeLabel,
+      hidden: Boolean(a.hidden || a.redacted),
       redacted: a.redacted,
     })),
     detail,

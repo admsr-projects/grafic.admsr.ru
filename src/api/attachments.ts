@@ -4,13 +4,18 @@ import { UPLOAD_MAX_SIZE_LABEL } from '../config/uploads'
 export async function uploadEventAttachment(
   eventId: number,
   file: File,
-): Promise<{ id: number, name: string, sizeLabel: string }> {
+  options?: { hidden?: boolean },
+): Promise<{ id: number, name: string, sizeLabel: string, hidden?: boolean }> {
   const form = new FormData()
   form.append('file', file, file.name)
+  if (options?.hidden)
+    form.append('hidden', '1')
+
+  const query = options?.hidden ? '?hidden=1' : ''
 
   let response: Response
   try {
-    response = await fetch(`/api/events/${eventId}/attachments`, {
+    response = await fetch(`/api/events/${eventId}/attachments${query}`, {
       method: 'POST',
       body: form,
       credentials: 'include',
@@ -23,7 +28,7 @@ export async function uploadEventAttachment(
 
   let data: {
     success?: boolean
-    attachment?: { id: number, name: string, sizeLabel: string }
+    attachment?: { id: number, name: string, sizeLabel: string, hidden?: boolean }
     error?: string
   }
   try {
@@ -44,6 +49,25 @@ export async function uploadEventAttachment(
     }
     throw new Error(data.error ?? 'Не удалось загрузить файл')
   }
+
+  return data.attachment
+}
+
+export async function updateEventAttachment(
+  id: number,
+  payload: { hidden: boolean },
+): Promise<{ id: number, name: string, sizeLabel: string, hidden: boolean }> {
+  const data = await apiFetch<{
+    success: boolean
+    attachment: { id: number, name: string, sizeLabel: string, hidden: boolean }
+    error?: string
+  }>(`/api/attachments/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+
+  if (!data.success || !data.attachment)
+    throw new Error(data.error ?? 'Не удалось обновить файл')
 
   return data.attachment
 }

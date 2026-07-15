@@ -2,6 +2,7 @@
 import {
   downloadScheduleAttachment,
   previewScheduleAttachment,
+  isScheduleAttachmentHiddenForOthers,
   isScheduleAttachmentRedacted,
 } from '../../utils/schedule'
 import {
@@ -21,6 +22,10 @@ const props = withDefaults(defineProps<{
 
 function isRedacted(file: ScheduleAttachmentFile): boolean {
   return isScheduleAttachmentRedacted(file, props.row)
+}
+
+function isHiddenForOthers(file: ScheduleAttachmentFile): boolean {
+  return isScheduleAttachmentHiddenForOthers(file)
 }
 
 async function preview(file: ScheduleAttachmentFile) {
@@ -60,22 +65,35 @@ async function download(file: ScheduleAttachmentFile) {
           : 'flex shrink-0 items-center rounded-full bg-elevated p-2'"
       >
         <UIcon
-          :name="isRedacted(file) ? 'i-lucide-lock' : 'i-lucide-file'"
-          :class="variant === 'compact' ? 'size-3.5' : 'size-4'"
-          class="text-muted"
+          :name="isRedacted(file) || isHiddenForOthers(file) ? 'i-lucide-lock' : 'i-lucide-file'"
+          :class="[
+            variant === 'compact' ? 'size-3.5' : 'size-4',
+            isHiddenForOthers(file) ? 'text-primary' : 'text-muted',
+          ]"
           aria-hidden="true"
         />
       </div>
 
       <div class="min-w-0 flex-1">
-        <p
-          :class="[
-            variant === 'compact' ? 'truncate text-xs font-medium' : 'truncate text-sm font-medium',
-            isRedacted(file) ? 'text-muted' : 'text-default',
-          ]"
-        >
-          {{ isRedacted(file) ? 'Файл скрыт' : file.name }}
-        </p>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <p
+            :class="[
+              'min-w-0 truncate',
+              variant === 'compact' ? 'text-xs font-medium' : 'text-sm font-medium',
+              isRedacted(file) ? 'text-muted' : 'text-default',
+            ]"
+          >
+            {{ isRedacted(file) ? 'Файл скрыт' : file.name }}
+          </p>
+          <UBadge
+            v-if="isHiddenForOthers(file)"
+            color="primary"
+            variant="subtle"
+            size="sm"
+            label="Скрыт"
+            class="shrink-0"
+          />
+        </div>
         <p v-if="!isRedacted(file) && file.size" class="truncate text-[11px] text-dimmed">
           {{ file.size }}
         </p>

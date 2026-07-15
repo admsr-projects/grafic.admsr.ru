@@ -4,6 +4,8 @@ export interface EventAttachmentRow {
   sizeLabel: string
   mimeType: string
   hasFile: boolean
+  /** Файл скрыт: без доступа видно только «Файл скрыт». */
+  hidden: boolean
   /** Имя и скачивание скрыты для пользователя без доступа. */
   redacted?: boolean
 }

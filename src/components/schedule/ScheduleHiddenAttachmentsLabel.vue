@@ -11,8 +11,8 @@ withDefaults(defineProps<{
     color="neutral"
     variant="subtle"
     icon="i-lucide-lock"
-    :title="size === 'sm' ? 'Скрытые файлы' : 'Файлы скрыты'"
-    description="Вам доступно только количество вложений. Скачать файлы могут участники и редакторы графика."
+    :title="size === 'sm' ? 'Скрытые файлы' : 'Есть скрытые файлы'"
+    description="Скрытые вложения недоступны. Открыть и скачать их могут участники и редакторы графика."
     :ui="{
       root: size === 'sm' ? 'items-start gap-2 p-2.5' : undefined,
       icon: size === 'sm' ? 'size-4 mt-0.5' : undefined,

@@ -1,11 +1,18 @@
 import type { FastifyPluginAsync } from 'fastify'
+import { z } from 'zod'
 import { findEventById } from '../repositories/events.js'
 import { resolveUserAccess } from '../utils/event-access.js'
-import { canEditEvent, canViewEvent, shouldRedactHiddenAttachments, shouldRedactHiddenEvent } from '../services/event-permissions.js'
+import {
+  canEditEvent,
+  canViewEvent,
+  shouldRedactAttachment,
+  shouldRedactHiddenEvent,
+} from '../services/event-permissions.js'
 import {
   addAttachmentFromUpload,
   deleteAttachment,
   findAttachmentById,
+  updateAttachmentHidden,
 } from '../repositories/attachments.js'
 import {
   assertAllowedUpload,
@@ -21,6 +28,20 @@ import {
 } from '../services/attachment-activity-meta.js'
 import { getRequestIp, logActivity } from '../services/activity-log.js'
 import { jwtActor } from '../utils/request-context.js'
+
+const patchAttachmentSchema = z.object({
+  hidden: z.boolean(),
+})
+
+function parseHiddenFlag(value: unknown): boolean {
+  if (value === true || value === 1)
+    return true
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    return normalized === '1' || normalized === 'true' || normalized === 'yes'
+  }
+  return false
+}
 
 export const attachmentsRoutes: FastifyPluginAsync = async app => {
   app.post(
@@ -66,6 +87,12 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
           throw error
         }
 
+        const queryHidden = parseHiddenFlag((request.query as { hidden?: string }).hidden)
+        const fieldHidden = parseHiddenFlag(
+          (file.fields?.hidden as { value?: string } | undefined)?.value,
+        )
+        const hidden = queryHidden || fieldHidden
+
         const attachment = await addAttachmentFromUpload(
           app.config.env,
           eventId,
@@ -73,6 +100,7 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
           file.mimetype,
           file.file,
           app.config.env.UPLOAD_MAX_BYTES,
+          hidden,
         )
 
         const actor = jwtActor(request)
@@ -93,7 +121,10 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
           entityType: 'event',
           entityId: eventId,
           ipAddress: getRequestIp(request),
-          meta: uploadLog.meta,
+          meta: {
+            ...uploadLog.meta,
+            hidden: attachment.hidden,
+          },
         }, request.log)
 
         return reply.status(201).send({
@@ -103,6 +134,7 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
             name: attachment.name,
             sizeLabel: attachment.sizeLabel,
             mimeType: attachment.mimeType,
+            hidden: attachment.hidden,
           },
         })
       } catch (error) {
@@ -146,6 +178,56 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
     },
   )
 
+  app.patch(
+    '/attachments/:id',
+    { preHandler: [app.authenticate] },
+    async (request, reply) => {
+      const profile = resolveUserAccess(request)
+      if (!profile) {
+        return reply.status(401).send({ success: false, error: 'Unauthorized' })
+      }
+
+      const id = Number((request.params as { id: string }).id)
+      if (!Number.isInteger(id) || id <= 0) {
+        return reply.status(400).send({ success: false, error: 'Invalid attachment id' })
+      }
+
+      const parsed = patchAttachmentSchema.safeParse(request.body)
+      if (!parsed.success) {
+        return reply.status(400).send({ success: false, error: 'Invalid body' })
+      }
+
+      const existing = findAttachmentById(id)
+      if (!existing) {
+        return reply.status(404).send({ success: false, error: 'Attachment not found' })
+      }
+
+      const event = findEventById(existing.eventId)
+      if (!event || !canViewEvent(profile, event)) {
+        return reply.status(404).send({ success: false, error: 'Attachment not found' })
+      }
+      if (!canEditEvent(profile, event)) {
+        return reply.status(403).send({ success: false, error: 'Forbidden' })
+      }
+
+      const attachment = updateAttachmentHidden(id, parsed.data.hidden)
+      if (!attachment) {
+        return reply.status(404).send({ success: false, error: 'Attachment not found' })
+      }
+
+      return {
+        success: true,
+        attachment: {
+          id: attachment.id,
+          name: attachment.name,
+          sizeLabel: attachment.sizeLabel,
+          mimeType: attachment.mimeType,
+          hidden: attachment.hidden,
+        },
+      }
+    },
+  )
+
   app.get(
     '/attachments/:id/file',
     { preHandler: [app.authenticate] },
@@ -168,7 +250,7 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
       if (shouldRedactHiddenEvent(profile, event)) {
         return reply.status(404).send({ success: false, error: 'File not found' })
       }
-      if (shouldRedactHiddenAttachments(profile, event)) {
+      if (shouldRedactAttachment(profile, event, attachment)) {
         return reply.status(404).send({ success: false, error: 'File not found' })
       }
 
@@ -211,7 +293,7 @@ export const attachmentsRoutes: FastifyPluginAsync = async app => {
         if (shouldRedactHiddenEvent(profile, event)) {
           return reply.status(404).send({ success: false, error: 'Attachment not found' })
         }
-        if (shouldRedactHiddenAttachments(profile, event)) {
+        if (shouldRedactAttachment(profile, event, existing)) {
           return reply.status(404).send({ success: false, error: 'Attachment not found' })
         }
         if (!canEditEvent(profile, event)) {

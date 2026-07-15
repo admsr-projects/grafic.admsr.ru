@@ -1,7 +1,8 @@
-import type { EventRecord } from '../types/events.js'
+import type { EventAttachmentRow, EventRecord } from '../types/events.js'
 import type { CrmParticipant } from '../types/crm.js'
 import type { UserAccessProfile } from '../types/auth.js'
 import {
+  shouldRedactAttachment,
   shouldRedactHiddenAttachments,
   shouldRedactHiddenEvent,
 } from '../services/event-permissions.js'
@@ -13,18 +14,38 @@ export type EnrichedEvent = EventRecord & {
   attachmentsRestricted?: boolean
 }
 
-function redactAttachments(event: EnrichedEvent): EnrichedEvent {
+function redactAttachment(attachment: EventAttachmentRow): EventAttachmentRow {
+  return {
+    id: attachment.id,
+    name: '',
+    sizeLabel: '',
+    mimeType: '',
+    hasFile: false,
+    hidden: true,
+    redacted: true,
+  }
+}
+
+function applyAttachmentVisibility(
+  event: EnrichedEvent,
+  profile: UserAccessProfile,
+): EnrichedEvent {
+  const hasHidden = event.attachments.some(a => a.hidden)
+  if (!hasHidden)
+    return event
+
+  const restricted = shouldRedactHiddenAttachments(profile, {
+    ...event,
+    attachmentsHidden: true,
+  })
+
   return {
     ...event,
-    attachmentsRestricted: true,
-    attachments: event.attachments.map(a => ({
-      id: a.id,
-      name: '',
-      sizeLabel: '',
-      mimeType: '',
-      hasFile: false,
-      redacted: true,
-    })),
+    attachmentsHidden: true,
+    attachmentsRestricted: restricted || undefined,
+    attachments: event.attachments.map(a =>
+      shouldRedactAttachment(profile, event, a) ? redactAttachment(a) : a,
+    ),
   }
 }
 
@@ -52,8 +73,5 @@ export function applyEventVisibilityForProfile(
     }
   }
 
-  if (shouldRedactHiddenAttachments(profile, event))
-    return redactAttachments(event)
-
-  return event
+  return applyAttachmentVisibility(event, profile)
 }
