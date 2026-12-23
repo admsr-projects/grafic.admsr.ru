@@ -1,5 +1,7 @@
 import './assets/css/main.css'
 
+import { icons as lucide } from '@iconify-json/lucide'
+import { addCollection } from '@iconify/vue/offline'
 import { createApp } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -12,6 +14,9 @@ import App from './App.vue'
 import { clearLegacyAuthToken, setUnauthorizedHandler } from './api/client'
 import { useAuth } from './composables/useAuth'
 import { consumeSsoTokenFromUrl, stripSsoFromUrl } from './utils/crm-sso'
+
+// Nuxt UI передаёт в Iconify имена без «i-», например «lucide-lock».
+addCollection(lucide, 'lucide-')
 
 const app = createApp(App)
 

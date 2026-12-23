@@ -7,6 +7,9 @@ import ui from '@nuxt/ui/vite'
 // https://vitejs.dev/config/
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
+  resolve: {
+    alias: [{ find: /^@iconify\/vue$/, replacement: '@iconify/vue/offline' }]
+  },
   server: {
     port: 5173,
     proxy: {
